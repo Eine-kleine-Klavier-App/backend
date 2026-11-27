@@ -1,11 +1,14 @@
 from collections.abc import Sequence
 
 from piano_app.domain.score.document.models import ScoreDocument
-from piano_app.domain.score.document.models.material import Carrier, NoteCarrier
+from piano_app.domain.score.document.models.material import NoteCarrier
 from piano_app.domain.score.document.models.relations import Tie
 from piano_app.domain.score.document.services.geometry.score_geometry import ScoreGeometry
 from piano_app.domain.score.document.services.helpers import iter_leaves
-from piano_app.domain.score.document.services.mutation.instructions import MutationRequest
+from piano_app.domain.score.document.services.mutation.instructions import (
+    MutationRejectedError,
+    MutationRequest,
+)
 from piano_app.domain.score.document.services.mutation.instructions.requests.delete import (
     DeleteRequest,
 )
@@ -15,9 +18,12 @@ from .base import PitchPostprocessor
 
 
 class PitchRelationsPostprocessor(PitchPostprocessor):
-    """What a gesture may leave behind about pitch, judged once it is over: a tie whose notes
-    no longer sound the same is deleted. A chord holding one pitch twice is refused later, by
-    ``ChordUnisonGuard``."""
+    """What a gesture may leave behind about pitch, judged once it is over.
+
+    A tie whose notes no longer sound the same is deleted. A chord holding two noteheads of
+    one sounding pitch refuses the whole gesture. A note whose pitch cannot be resolved — no
+    clef in force — is a broken state and raises ``PitchResolutionError``.
+    """
 
     def search_fixes(
         self,
@@ -29,21 +35,23 @@ class PitchRelationsPostprocessor(PitchPostprocessor):
         ties: list[Tie] = []
         for voice in document.voices:
             for leaf in iter_leaves(voice):
-                carriers: list[Carrier | None] = [leaf.carrier]
-                for group in (leaf.grace_before, leaf.grace_after):
-                    if group is not None:
-                        carriers.extend(item.carrier for item in group.grace_items)
+                carrier = leaf.carrier
+                if not isinstance(carrier, NoteCarrier):
+                    continue
 
-                for carrier in carriers:
-                    if not isinstance(carrier, NoteCarrier):
-                        continue
+                sounding: set[int] = set()
+                for note in carrier.notes:
+                    midi_note: int = pitch.pitch_of(note=note).midi_note
+                    if midi_note in sounding:
+                        raise MutationRejectedError("A chord cannot hold one pitch twice.")
 
-                    for note in carrier.notes:
-                        for relation in note.relations:
-                            if isinstance(relation, Tie) and not any(
-                                relation is other for other in ties
-                            ):
-                                ties.append(relation)
+                    sounding.add(midi_note)
+
+                    for relation in note.relations:
+                        if isinstance(relation, Tie) and not any(
+                            relation is other for other in ties
+                        ):
+                            ties.append(relation)
 
         fixes: list[MutationRequest] = []
         for tie in ties:

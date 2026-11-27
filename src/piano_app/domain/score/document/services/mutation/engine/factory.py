@@ -90,10 +90,7 @@ from piano_app.domain.score.document.services.mutation.engine.analyzers.temporal
     UpdateTemporalAnchorAnalyzer,
 )
 from piano_app.domain.score.document.services.mutation.engine.engine import MutationEngine
-from piano_app.domain.score.document.services.mutation.engine.guards import (
-    ChordUnisonGuard,
-    RelationGuard,
-)
+from piano_app.domain.score.document.services.mutation.engine.guards import RelationGuard
 from piano_app.domain.score.document.services.mutation.engine.guards.jump_elements import (
     JumpElementsGuard,
 )
@@ -612,7 +609,6 @@ def build_engine(
         analyzer_registry=build_analyzer_registry(),
         postprocessors=build_postprocessors(),
         guards=[RelationGuard(), JumpElementsGuard()],
-        pitch_guards=[ChordUnisonGuard()],
         pitch_postprocessors=build_pitch_postprocessors(),
         geometry_check=geometry_check,
         checkpoint_geometry_check=checkpoint_geometry_check,

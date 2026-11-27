@@ -1,12 +1,5 @@
-from .base import InvariantGuard, PitchGuard
-from .chord_unison import ChordUnisonGuard
+from .base import InvariantGuard
 from .jump_elements import JumpElementsGuard
 from .relations import RelationGuard
 
-__all__ = (
-    "ChordUnisonGuard",
-    "InvariantGuard",
-    "JumpElementsGuard",
-    "PitchGuard",
-    "RelationGuard",
-)
+__all__ = ("InvariantGuard", "JumpElementsGuard", "RelationGuard")

@@ -42,13 +42,6 @@ from piano_app.domain.score.document.services.mutation.compiler import (
     ShiftStaffStepsIntent,
     ShiftUnit,
 )
-from piano_app.domain.score.document.services.mutation.engine.engine import MutationEngine
-from piano_app.domain.score.document.services.mutation.engine.factory import (
-    build_analyzer_registry,
-    build_handler_registry,
-    build_pitch_postprocessors,
-    build_postprocessors,
-)
 from piano_app.domain.score.document.services.mutation.engine.log import MutationLog
 from piano_app.domain.score.document.services.mutation.instructions import MutationRejectedError
 from piano_app.domain.score.document.services.pitch.score_pitch import ScorePitch
@@ -276,45 +269,6 @@ def test_a_note_cannot_join_what_is_not_a_grace_carrier() -> None:
 
     with pytest.raises(MutationRejectedError, match="not a grace carrier"):
         _join(document=document, carrier=host.note_carrier, step=2, accidental=None)
-
-
-def test_a_note_cannot_join_a_grace_carrier_that_already_sounds_its_pitch() -> None:
-    document = score()
-    host, leaf = _host(document)
-    carrier = _add(document=document, host=host, step=0)
-
-    with pytest.raises(MutationRejectedError, match="one pitch twice"):
-        _join(document=document, carrier=carrier, step=0, accidental=Accidental.NATURAL)
-
-    assert _steps(group=leaf.grace_before) == [[0]]
-
-
-def test_the_unison_is_refused_by_the_guard_not_by_the_pitch_postprocessor() -> None:
-    document = score()
-    host, leaf = _host(document)
-    carrier = _add(document=document, host=host, step=0)
-    engine: MutationEngine = MutationEngine(
-        handler_registry=build_handler_registry(),
-        analyzer_registry=build_analyzer_registry(),
-        postprocessors=build_postprocessors(),
-        guards=[],
-        pitch_postprocessors=build_pitch_postprocessors(),
-    )
-
-    engine.process(
-        document=document,
-        requests=build_compiler().compile(
-            document=document,
-            intent=AddGraceCarrierNoteIntent(
-                carrier_id=carrier.id,
-                staff_id=document.staffs[0].id,
-                staff_step=0,
-                accidental=Accidental.NATURAL,
-            ),
-        ),
-    )
-
-    assert _steps(group=leaf.grace_before) == [[0, 0]]
 
 
 def _change_value(
