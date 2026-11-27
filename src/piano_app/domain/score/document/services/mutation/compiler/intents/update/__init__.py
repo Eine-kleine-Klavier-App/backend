@@ -7,6 +7,7 @@ from .note_pitch import (
     MoveNoteToStaffIntent,
     SetAccidentalIntent,
     ShiftStaffStepsIntent,
+    ShiftUnit,
 )
 from .ornament import SetOrnamentIntent
 from .split_beam import SplitBeamIntent
@@ -24,6 +25,7 @@ __all__ = (
     "SetFingeringIntent",
     "SetOrnamentIntent",
     "ShiftStaffStepsIntent",
+    "ShiftUnit",
     "SplitBeamIntent",
     "ToggleArticulationIntent",
 )

@@ -59,6 +59,7 @@ from .update import (
     SetFingeringIntent,
     SetOrnamentIntent,
     ShiftStaffStepsIntent,
+    ShiftUnit,
     SplitBeamIntent,
     ToggleArticulationIntent,
 )
@@ -118,6 +119,7 @@ __all__ = (
     "SetVoltaFragmentPassesIntent",
     "SetVoltaTimesIntent",
     "ShiftStaffStepsIntent",
+    "ShiftUnit",
     "SplitBeamIntent",
     "SplitVoltaFragmentIntent",
     "TieNotesIntent",

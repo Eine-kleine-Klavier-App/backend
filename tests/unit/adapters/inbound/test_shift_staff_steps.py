@@ -36,7 +36,7 @@ def test_http_relative_group_shift_and_history(bad: str | None) -> None:
     app = FastAPI()
     register_exception_handlers(app=app)
     app.include_router(build_edit_router(service=service, current_user=CurrentUser(service=auth)))
-    body = {"note_ids": [a.id, b.id], "delta": 1}
+    body = {"note_ids": [a.id, b.id], "delta": 1, "unit": "staff_step"}
     if bad == "empty":
         body["note_ids"] = []
     elif bad == "zero":
@@ -96,11 +96,11 @@ def test_http_relative_group_shift_and_history(bad: str | None) -> None:
 
 
 @pytest.mark.parametrize("delta", [-1, 1])
-@pytest.mark.parametrize("blocked", [False, True])
-def test_http_single_note_skips_unison_with_one_history_entry(delta, blocked):
+@pytest.mark.parametrize("occupied", [1, 2])
+def test_http_single_note_skips_unisons_with_one_history_entry(delta, occupied):
     document = score()
     moving = note(document, Fraction(0), step=-2)
-    for distance in range(1, 3 if blocked else 2):
+    for distance in range(1, occupied + 1):
         Note.create(
             note_carrier=moving.note_carrier,
             staff=moving.staff,
@@ -123,32 +123,61 @@ def test_http_single_note_skips_unison_with_one_history_entry(delta, blocked):
         response = client.post(
             f"/drafts/{draft.draft_id}/edit/pitches/shift",
             headers={"Authorization": "Bearer owner"},
-            json={"note_ids": [moving.id], "delta": delta},
+            json={"note_ids": [moving.id], "delta": delta, "unit": "staff_step"},
         )
-    assert response.status_code == (422 if blocked else 200), response.text
+    assert response.status_code == 200, response.text
     current = asyncio.run(storage.get(draft_id=draft.draft_id))
-    assert current is not None and current.version == (0 if blocked else 1)
-    if not blocked:
-        steps = {
-            item["id"]: item["staff_step"]
-            for item in held.apply(sync=response.json()["sync"])["items"]
-            if item["kind"] == "note"
-        }
-        assert steps[moving.id] == -2 + 2 * delta
-        asyncio.run(service.undo(draft_id=draft.draft_id, actor_id="owner"))
-        current = asyncio.run(storage.get(draft_id=draft.draft_id))
-        assert current is not None
-        from piano_app.domain.score.document.models.material import NoteCarrier
-        from piano_app.domain.score.document.services.helpers import iter_leaves
+    assert current is not None and current.version == 1
+    steps = {
+        item["id"]: item["staff_step"]
+        for item in held.apply(sync=response.json()["sync"])["items"]
+        if item["kind"] == "note"
+    }
+    assert steps[moving.id] == -2 + (occupied + 1) * delta
+    asyncio.run(service.undo(draft_id=draft.draft_id, actor_id="owner"))
+    current = asyncio.run(storage.get(draft_id=draft.draft_id))
+    assert current is not None
+    from piano_app.domain.score.document.models.material import NoteCarrier
+    from piano_app.domain.score.document.services.helpers import iter_leaves
 
-        found = {
-            n.id: n.staff_step
-            for voice in current.document.voices
-            for leaf in iter_leaves(voice)
-            if isinstance(leaf.carrier, NoteCarrier)
-            for n in leaf.carrier.notes
-        }
-        assert found[moving.id] == -2
-        asyncio.run(service.redo(draft_id=draft.draft_id, actor_id="owner"))
-        current = asyncio.run(storage.get(draft_id=draft.draft_id))
-        assert current is not None and current.version == 3
+    found = {
+        n.id: n.staff_step
+        for voice in current.document.voices
+        for leaf in iter_leaves(voice)
+        if isinstance(leaf.carrier, NoteCarrier)
+        for n in leaf.carrier.notes
+    }
+    assert found[moving.id] == -2
+    asyncio.run(service.redo(draft_id=draft.draft_id, actor_id="owner"))
+    current = asyncio.run(storage.get(draft_id=draft.draft_id))
+    assert current is not None and current.version == 3
+
+
+def test_http_shift_without_a_unit_moves_by_a_semitone() -> None:
+    document = score()
+    moving = note(document, Fraction(0), step=-2)
+    build_engine().process(document=document, requests=[])
+    storage = in_memory_history()
+    draft = asyncio.run(
+        storage.create(title="semitone", author_id="owner", ref_score_id=None, document=document)
+    )
+    service = ScoreEditService(engine=build_engine(), compiler=build_compiler(), history=storage)
+    auth = Mock()
+    auth.authenticate_access_token.return_value = "owner"
+    app = FastAPI()
+    register_exception_handlers(app=app)
+    app.include_router(build_edit_router(service=service, current_user=CurrentUser(service=auth)))
+    held = ClientView(storage=storage, draft_id=draft.draft_id)
+    with TestClient(app) as client:
+        response = client.post(
+            f"/drafts/{draft.draft_id}/edit/pitches/shift",
+            headers={"Authorization": "Bearer owner"},
+            json={"note_ids": [moving.id], "delta": 1},
+        )
+    assert response.status_code == 200, response.text
+    written = {
+        item["id"]: (item["staff_step"], item["accidental"])
+        for item in held.apply(sync=response.json()["sync"])["items"]
+        if item["kind"] == "note"
+    }
+    assert written[moving.id] == (-2, "sharp")
