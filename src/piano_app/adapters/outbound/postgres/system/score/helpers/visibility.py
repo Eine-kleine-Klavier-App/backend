@@ -7,7 +7,7 @@ def is_discoverable() -> ColumnElement[bool]:
     """``ScoreMeta.is_discoverable``: published, and its author is still around."""
     return and_(
         ScoreMetaModel.author_id.is_not(None),
-        ScoreMetaModel.is_public,
+        ScoreMetaModel.is_public.is_(True),
     )
 
 
@@ -19,7 +19,7 @@ def is_readable_by(*, viewer_id: str | None) -> ColumnElement[bool]:
     return and_(
         ScoreMetaModel.author_id.is_not(None),
         or_(
-            ScoreMetaModel.is_public,
+            ScoreMetaModel.is_public.is_(True),
             ScoreMetaModel.author_id == viewer_id if viewer_id is not None else false(),
         ),
     )

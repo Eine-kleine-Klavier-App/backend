@@ -24,7 +24,7 @@ from piano_app.domain.score.document.services.mutation.instructions.requests.bas
 )
 from piano_app.domain.score.document.services.pitch.score_pitch import ScorePitch
 
-from .guards import InvariantGuard, PitchGuard
+from .guards import InvariantGuard
 from .handlers import MutationHandler
 from .indexes import Indexes
 from .log import MutationLog
@@ -45,10 +45,10 @@ class MutationEngine:
 
     One intent is one pass: its requests drained, then each postprocessor once, in
     order, each against what the previous one left, then those that read pitch, and last
-    the guards, once, against what the posts left, those that read pitch after the others.
-    Their fixes are drained as roots and no guard judges them again. Passes run in a
-    transaction — one journal, one undo step — which rolls every pass back on any error;
-    ``process`` is the transaction of a single pass.
+    the guards, once, against what the posts left. Their fixes are drained as roots and no
+    guard judges them again. Passes run in a transaction — one journal, one undo step —
+    which rolls every pass back on any error; ``process`` is the transaction of a single
+    pass.
 
     A transaction keeps one geometry, handed to every analyzer, post and guard. The index
     layer marks it stale as the journal records each change, so it always answers for the
@@ -72,7 +72,6 @@ class MutationEngine:
         postprocessors: list[MutatedStatePostprocessor],
         guards: list[InvariantGuard],
         pitch_postprocessors: list[PitchPostprocessor] | None = None,
-        pitch_guards: list[PitchGuard] | None = None,
         geometry_check: Callable[[ScoreGeometry, ScoreDocument], None] | None = None,
         checkpoint_geometry_check: Callable[[ScoreGeometry, ScoreDocument], None] | None = None,
         checkpoint_pitch_check: Callable[[ScorePitch, ScoreGeometry, ScoreDocument], None]
@@ -84,7 +83,6 @@ class MutationEngine:
         self._postprocessors: list[MutatedStatePostprocessor] = postprocessors
         self._guards: list[InvariantGuard] = guards
         self._pitch_postprocessors: list[PitchPostprocessor] = pitch_postprocessors or []
-        self._pitch_guards: list[PitchGuard] = pitch_guards or []
         self._geometry_check: Callable[[ScoreGeometry, ScoreDocument], None] | None = geometry_check
         self._checkpoint_geometry_check: Callable[[ScoreGeometry, ScoreDocument], None] | None = (
             checkpoint_geometry_check
@@ -122,8 +120,7 @@ class MutationEngine:
         log: MutationLog,
     ) -> None:
         """One intent: its requests, then the postprocessors once each, in their order, then
-        the pitch postprocessors, and last the guards once, those that read pitch after the
-        others.
+        the pitch postprocessors, and last the guards once.
 
         No post runs twice: each one leaves nothing an earlier one would act on. The guards
         come last because fill places a rest in a hole before a relation is judged over it.
@@ -174,16 +171,6 @@ class MutationEngine:
         for guard in self._guards:
             self._drain(
                 requests=guard.search_fixes(document=document, geometry=indexes.geometry),
-                document=document,
-                indexes=indexes,
-                log=log,
-            )
-
-        for pitch_guard in self._pitch_guards:
-            self._drain(
-                requests=pitch_guard.search_fixes(
-                    document=document, geometry=indexes.geometry, pitch=indexes.pitch
-                ),
                 document=document,
                 indexes=indexes,
                 log=log,
