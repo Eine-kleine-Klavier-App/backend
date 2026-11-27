@@ -82,6 +82,7 @@ from piano_app.domain.score.document.services.mutation.compiler import (
     SetVoltaFragmentPassesIntent,
     SetVoltaTimesIntent,
     ShiftStaffStepsIntent,
+    ShiftUnit,
     SplitBeamIntent,
     SplitVoltaFragmentIntent,
     TieNotesIntent,
@@ -893,9 +894,12 @@ class MoveNoteToStaffRequest(BaseModel):
 class ShiftStaffStepsRequest(BaseModel):
     note_ids: list[str] = Field(min_length=1)
     delta: int = Field(strict=True, ge=-1, le=1)
+    unit: ShiftUnit = ShiftUnit.SEMITONE
 
     def to_intent(self) -> ShiftStaffStepsIntent:
-        return ShiftStaffStepsIntent(note_ids=tuple(self.note_ids), delta=self.delta)
+        return ShiftStaffStepsIntent(
+            note_ids=tuple(self.note_ids), delta=self.delta, unit=self.unit
+        )
 
 
 class BeamOverrideModel(BaseModel):

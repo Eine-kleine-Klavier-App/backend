@@ -40,6 +40,7 @@ from piano_app.domain.score.document.services.mutation.compiler import (
     SetFingeringIntent,
     SetOrnamentIntent,
     ShiftStaffStepsIntent,
+    ShiftUnit,
 )
 from piano_app.domain.score.document.services.mutation.engine.log import MutationLog
 from piano_app.domain.score.document.services.mutation.instructions import MutationRejectedError
@@ -389,7 +390,10 @@ def test_grace_notes_shift_by_a_step_and_skip_a_unison_of_their_chord() -> None:
     grace, carrier = _grace_note(document=document, step=2)
     _join(document=document, carrier=carrier, step=3, accidental=Accidental.NATURAL)
 
-    _run(document=document, intent=ShiftStaffStepsIntent(note_ids=(grace.id,), delta=1))
+    _run(
+        document=document,
+        intent=ShiftStaffStepsIntent(note_ids=(grace.id,), delta=1, unit=ShiftUnit.STAFF_STEP),
+    )
 
     # one step up would sound the other note of the chord, so it goes one further
     assert grace.staff_step == 4

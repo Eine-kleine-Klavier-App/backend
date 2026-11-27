@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from enum import StrEnum
 
 from piano_app.domain.score.document.models.notation import Accidental
 from piano_app.domain.score.document.services.mutation.compiler.base import EditIntent
@@ -36,9 +37,20 @@ class MoveNoteToStaffIntent(EditIntent):
     mode: PitchEditMode
 
 
+class ShiftUnit(StrEnum):
+    """How far one step of a relative shift moves a note."""
+
+    # to the next sounding pitch; the spelling follows the direction
+    SEMITONE = "semitone"
+    # to the next staff step; the accidental stays
+    STAFF_STEP = "staff_step"
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ShiftStaffStepsIntent(EditIntent):
-    """Shift selected notes by a relative staff step in one gesture; accidentals stay."""
+    """Shift selected notes up or down by one unit in one gesture. A note selected alone moves
+    on past the pitches the other notes of its chord hold."""
 
     note_ids: tuple[str, ...]
     delta: int
+    unit: ShiftUnit = ShiftUnit.SEMITONE

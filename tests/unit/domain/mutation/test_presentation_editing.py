@@ -16,6 +16,7 @@ from piano_app.domain.score.document.services.mutation import build_compiler, bu
 from piano_app.domain.score.document.services.mutation.compiler import (
     DeleteBatchIntent,
     ShiftStaffStepsIntent,
+    ShiftUnit,
 )
 from piano_app.domain.score.document.services.mutation.engine.log import MutationLog
 from piano_app.domain.score.document.services.presentation import (
@@ -107,7 +108,7 @@ async def test_music_change_rotates_revision_and_deletion_prunes_in_same_history
     shifted = await service.apply(
         draft_id=draft.draft_id,
         actor_id="owner",
-        intent=ShiftStaffStepsIntent(note_ids=(n.id,), delta=1),
+        intent=ShiftStaffStepsIntent(note_ids=(n.id,), delta=1, unit=ShiftUnit.STAFF_STEP),
     )
     changed_revision = shifted.view.jsonify()["music_revision"]
     assert changed_revision != score.document.music_revision
@@ -116,7 +117,7 @@ async def test_music_change_rotates_revision_and_deletion_prunes_in_same_history
     branch = await service.apply(
         draft_id=draft.draft_id,
         actor_id="owner",
-        intent=ShiftStaffStepsIntent(note_ids=(n.id,), delta=-1),
+        intent=ShiftStaffStepsIntent(note_ids=(n.id,), delta=-1, unit=ShiftUnit.STAFF_STEP),
     )
     assert branch.view.jsonify()["music_revision"] not in (
         score.document.music_revision,
