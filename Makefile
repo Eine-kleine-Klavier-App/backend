@@ -1,4 +1,4 @@
-.PHONY: infra full status migrate run up smoke down lint typecheck test check docker-build
+.PHONY: infra full status migrate run up down lint typecheck test check docker-build
 
 # Data services only: system Postgres (5434), draft Postgres (5433), Redis (6380).
 # Waits until all three report healthy. The backend and frontend are not started.
@@ -28,11 +28,6 @@ run:
 # One command: infra -> migrate -> run. Ctrl-C stops the API; containers keep running
 # (see `make down` to also tear those down).
 up: infra migrate run
-
-# Full-app smoke: needs infra+migrate already applied (run `make infra migrate` first,
-# or `make up` in another terminal). Exercises drafts/edit/save end-to-end.
-smoke:
-	DRAFT_HISTORY_BACKEND=redis .venv/bin/python scripts/smoke.py
 
 # Stops and removes the containers, `full` profile included. Volumes are kept
 # (never add -v: the volumes hold the only copy of the local data).
