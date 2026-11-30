@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import dataclass, field
 from fractions import Fraction
 from xml.etree.ElementTree import Element, ParseError
@@ -5,6 +6,8 @@ from xml.etree.ElementTree import Element, ParseError
 from defusedxml import DefusedXmlException
 from defusedxml import ElementTree as SafeElementTree
 
+from piano_app.adapters.outbound.importers.extensions import extension_of
+from piano_app.application.errors import ImportFormatUnsupportedError
 from piano_app.application.ports.importing import (
     ImportIssue,
     ImportRefusedError,
@@ -25,14 +28,14 @@ from piano_app.application.ports.importing import (
     SourceWedge,
 )
 
-from .archive import ZIP_MAGIC, xml_bytes_of
+from .archive import xml_bytes_of
 from .marks import NoteMarks, read_marks
 
 MAX_STAVES: int = 2
 MAX_MEASURES: int = 10_000
 MAX_NOTES: int = 200_000
 
-_EXTENSIONS: tuple[str, ...] = (".musicxml", ".xml", ".mxl")
+_EXTENSIONS: frozenset[str] = frozenset({"musicxml", "xml", "mxl"})
 
 # What a note or a measure may carry that says nothing about the music: how it is drawn, how it is
 # played back or how the file was made. Never reported.
@@ -78,13 +81,21 @@ class MusicXmlReader:
     the measure it stood in; the notes themselves are read as written, nothing is resolved here.
     """
 
-    def detect(self, *, head: bytes, filename: str) -> bool:
-        if not filename.lower().endswith(_EXTENSIONS):
-            return False
+    @property
+    def extensions(self) -> frozenset[str]:
+        return _EXTENSIONS
 
-        return head.startswith(ZIP_MAGIC) or b"<" in head
+    def check_compatibility(self, *, filename: str) -> None:
+        if extension_of(filename=filename) not in _EXTENSIONS:
+            raise ImportFormatUnsupportedError
 
-    def read(self, *, data: bytes) -> SourceScore:
+    # a large score takes a while to parse; a worker thread keeps the event loop free.
+    async def read(self, *, data: bytes, filename: str) -> SourceScore:
+        self.check_compatibility(filename=filename)
+
+        return await asyncio.to_thread(self._read, data=data)
+
+    def _read(self, *, data: bytes) -> SourceScore:
         document: bytes = xml_bytes_of(data=data)
 
         try:

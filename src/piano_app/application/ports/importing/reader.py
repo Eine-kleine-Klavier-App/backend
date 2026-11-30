@@ -4,12 +4,15 @@ from .source import SourceScore
 
 
 class ScoreFormatReader(Protocol):
-    """Reads one file format into the source score. One adapter per format."""
+    """Reads files of the formats it takes into the source score."""
 
-    def detect(self, *, head: bytes, filename: str) -> bool:
-        """Whether the file looks like this format, from its first bytes and its name."""
+    def check_compatibility(self, *, filename: str) -> None:
+        """Raises ``ImportFormatUnsupportedError`` when the file's extension is not one it takes.
+        Only the name is looked at, so the answer comes at once."""
         ...
 
-    def read(self, *, data: bytes) -> SourceScore:
-        """Raises ``ImportRefusedError`` when the file cannot be imported at all."""
+    async def read(self, *, data: bytes, filename: str) -> SourceScore:
+        """Raises ``ImportFormatUnsupportedError`` as ``check_compatibility`` does,
+        ``ImportRefusedError`` when the file cannot be imported at all and
+        ``ImportUnavailableError`` when it cannot be read now but may be later."""
         ...

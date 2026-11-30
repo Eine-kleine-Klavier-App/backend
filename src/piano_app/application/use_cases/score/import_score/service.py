@@ -1,10 +1,11 @@
 import asyncio
 import logging
-from collections.abc import Coroutine, Sequence
+from collections.abc import Coroutine
 
-from piano_app.application.errors import DraftNotFoundError, ImportFormatUnsupportedError
+from piano_app.application.errors import DraftNotFoundError
 from piano_app.application.ports.importing import (
     ImportRefusedError,
+    ImportUnavailableError,
     ScoreFormatReader,
     SourceScore,
 )
@@ -18,7 +19,6 @@ from .jobs import ImportJob, ImportJobs, ImportState
 _LOG: logging.Logger = logging.getLogger(__name__)
 
 _UNTITLED: str = "Untitled"
-_HEAD_BYTES: int = 1024
 _MAX_TITLE: int = 200
 
 
@@ -33,13 +33,13 @@ class ImportService:
         self,
         *,
         storage: DraftStore,
-        readers: Sequence[ScoreFormatReader],
+        reader: ScoreFormatReader,
         builder: ScoreBuilder,
         comparer: ScoreComparer,
         jobs: ImportJobs,
     ) -> None:
         self._storage: DraftStore = storage
-        self._readers: Sequence[ScoreFormatReader] = readers
+        self._reader: ScoreFormatReader = reader
         self._builder: ScoreBuilder = builder
         self._comparer: ScoreComparer = comparer
         self._jobs: ImportJobs = jobs
@@ -48,9 +48,9 @@ class ImportService:
     async def start(self, *, actor_id: str, filename: str, data: bytes) -> ImportJob:
         """Imports the file as a new draft; the job ends with the draft and its comparison with
         the file."""
-        reader: ScoreFormatReader = self._reader_for(filename=filename, data=data)
+        self._reader.check_compatibility(filename=filename)
         job: ImportJob = self._jobs.create(owner_id=actor_id)
-        self._spawn(self._import(job=job, reader=reader, data=data))
+        self._spawn(self._import(job=job, filename=filename, data=data))
         return job
 
     async def compare(
@@ -58,34 +58,24 @@ class ImportService:
     ) -> ImportJob:
         """Compares a draft of the caller's with a file; nothing is written."""
         await require_accessible_draft(storage=self._storage, draft_id=draft_id, viewer_id=actor_id)
-        reader: ScoreFormatReader = self._reader_for(filename=filename, data=data)
+        self._reader.check_compatibility(filename=filename)
         job: ImportJob = self._jobs.create(owner_id=actor_id)
         job.draft_id = draft_id
-        self._spawn(self._compare(job=job, reader=reader, data=data, draft_id=draft_id))
+        self._spawn(self._compare(job=job, filename=filename, data=data, draft_id=draft_id))
         return job
 
     def state(self, *, job_id: str, actor_id: str) -> ImportJob:
         return self._jobs.get(job_id=job_id, owner_id=actor_id)
-
-    def _reader_for(self, *, filename: str, data: bytes) -> ScoreFormatReader:
-        reader: ScoreFormatReader | None = next(
-            (r for r in self._readers if r.detect(head=data[:_HEAD_BYTES], filename=filename)),
-            None,
-        )
-        if reader is None:
-            raise ImportFormatUnsupportedError
-
-        return reader
 
     def _spawn(self, work: Coroutine[None, None, None]) -> None:
         task: asyncio.Task[None] = asyncio.create_task(work)
         self._running.add(task)
         task.add_done_callback(self._running.discard)
 
-    async def _import(self, *, job: ImportJob, reader: ScoreFormatReader, data: bytes) -> None:
+    async def _import(self, *, job: ImportJob, filename: str, data: bytes) -> None:
         try:
             job.state = ImportState.READING
-            source: SourceScore = await asyncio.to_thread(reader.read, data=data)
+            source: SourceScore = await self._reader.read(data=data, filename=filename)
             job.state = ImportState.BUILDING
             built: BuiltScore = await asyncio.to_thread(self._builder.build, source=source)
             created: VersionedDraftDocument = await self._storage.create(
@@ -100,8 +90,8 @@ class ImportService:
                 self._comparer.compare, document=built.document, source=source
             )
             job.state = ImportState.DONE
-        except ImportRefusedError as refused:
-            job.error = refused.reason
+        except (ImportRefusedError, ImportUnavailableError) as error:
+            job.error = error.reason
             job.state = ImportState.FAILED
         except Exception:
             _LOG.exception("An import failed unexpectedly.")
@@ -110,12 +100,10 @@ class ImportService:
         finally:
             self._jobs.finish(job=job)
 
-    async def _compare(
-        self, *, job: ImportJob, reader: ScoreFormatReader, data: bytes, draft_id: str
-    ) -> None:
+    async def _compare(self, *, job: ImportJob, filename: str, data: bytes, draft_id: str) -> None:
         try:
             job.state = ImportState.READING
-            source: SourceScore = await asyncio.to_thread(reader.read, data=data)
+            source: SourceScore = await self._reader.read(data=data, filename=filename)
             job.state = ImportState.COMPARING
             draft: VersionedDraftDocument = await require_accessible_draft(
                 storage=self._storage, draft_id=draft_id, viewer_id=job.owner_id
@@ -124,8 +112,8 @@ class ImportService:
                 self._comparer.compare, document=draft.document, source=source
             )
             job.state = ImportState.DONE
-        except ImportRefusedError as refused:
-            job.error = refused.reason
+        except (ImportRefusedError, ImportUnavailableError) as error:
+            job.error = error.reason
             job.state = ImportState.FAILED
         except DraftNotFoundError:
             job.error = "The draft is gone."

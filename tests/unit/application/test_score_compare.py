@@ -1,3 +1,4 @@
+import asyncio
 from fractions import Fraction
 
 from tests.unit.application.test_score_builder import _attributes, _build, _measure, _note, _rest
@@ -17,7 +18,7 @@ def _source(*measures: str) -> SourceScore:
         + "".join(measures)
         + "</part></score-partwise>"
     ).encode()
-    return MusicXmlReader().read(data=xml)
+    return asyncio.run(MusicXmlReader().read(data=xml, filename="score.musicxml"))
 
 
 def _compare(document: ScoreDocument, source: SourceScore) -> list[tuple[str, int | None, str]]:
