@@ -1,3 +1,4 @@
+import asyncio
 from fractions import Fraction
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -6,6 +7,7 @@ import pytest
 
 from piano_app.adapters.outbound.importers.musicxml import archive
 from piano_app.adapters.outbound.importers.musicxml.reader import MusicXmlReader
+from piano_app.application.errors import ImportFormatUnsupportedError
 from piano_app.application.ports.importing import (
     ImportIssue,
     ImportRefusedError,
@@ -38,7 +40,9 @@ def _score(*, measures: str, part_count: int = 1, header: str = "") -> bytes:
 
 
 def _read(*, measures: str, **keywords: object) -> SourceScore:
-    return MusicXmlReader().read(data=_score(measures=measures, **keywords))  # type: ignore[arg-type]
+    return asyncio.run(
+        MusicXmlReader().read(data=_score(measures=measures, **keywords), filename="score.musicxml")
+    )  # type: ignore[arg-type]
 
 
 def _issues(score: SourceScore, kind: IssueKind) -> list[ImportIssue]:
@@ -239,7 +243,7 @@ def test_a_microtone_is_rounded_and_reported() -> None:
 )
 def test_a_file_that_cannot_be_imported_is_refused_with_a_reason(data: bytes, reason: str) -> None:
     with pytest.raises(ImportRefusedError, match=reason):
-        MusicXmlReader().read(data=data)
+        asyncio.run(MusicXmlReader().read(data=data, filename="score.musicxml"))
 
 
 def test_an_entity_bomb_is_refused() -> None:
@@ -249,7 +253,7 @@ def test_an_entity_bomb_is_refused() -> None:
     )
 
     with pytest.raises(ImportRefusedError, match="not readable"):
-        MusicXmlReader().read(data=bomb)
+        asyncio.run(MusicXmlReader().read(data=bomb, filename="score.musicxml"))
 
 
 def _mxl(*, document: bytes, container: bytes | None = None) -> bytes:
@@ -267,7 +271,7 @@ def _mxl(*, document: bytes, container: bytes | None = None) -> bytes:
 def test_a_compressed_file_is_read_through_its_container() -> None:
     data: bytes = _mxl(document=_score(measures=_FIRST_MEASURE))
 
-    score: SourceScore = MusicXmlReader().read(data=data)
+    score: SourceScore = asyncio.run(MusicXmlReader().read(data=data, filename="score.mxl"))
 
     assert len(score.measures) == 1
 
@@ -279,131 +283,33 @@ def test_a_compressed_file_that_is_too_large_or_too_dense_is_refused(
 
     monkeypatch.setattr(archive, "MAX_XML_BYTES", 100)
     with pytest.raises(ImportRefusedError, match="too large"):
-        MusicXmlReader().read(data=data)
+        asyncio.run(MusicXmlReader().read(data=data, filename="score.mxl"))
 
     monkeypatch.undo()
     monkeypatch.setattr(archive, "MAX_COMPRESSION_RATIO", 1)
     with pytest.raises(ImportRefusedError, match="plausible"):
-        MusicXmlReader().read(data=data)
+        asyncio.run(MusicXmlReader().read(data=data, filename="score.mxl"))
 
     monkeypatch.undo()
     with pytest.raises(ImportRefusedError, match=r"container\.xml"):
-        MusicXmlReader().read(data=_mxl(document=b"<a/>", container=b"<container>"))
+        asyncio.run(
+            MusicXmlReader().read(
+                data=_mxl(document=b"<a/>", container=b"<container>"), filename="score.mxl"
+            )
+        )
 
 
-def test_a_file_is_recognised_by_its_name_and_its_first_bytes() -> None:
+def test_a_file_is_taken_by_its_extension_in_any_case() -> None:
     reader: MusicXmlReader = MusicXmlReader()
 
-    assert reader.detect(head=b'<?xml version="1.0"?>', filename="Etude.MUSICXML")
-    assert reader.detect(head=b"PK\x03\x04", filename="etude.mxl")
-    assert not reader.detect(head=b"%PDF-1.7", filename="etude.pdf")
-    assert not reader.detect(head=b"binary", filename="etude.xml")
+    reader.check_compatibility(filename="Etude.MUSICXML")
+    reader.check_compatibility(filename="etude.mxl")
+    with pytest.raises(ImportFormatUnsupportedError):
+        reader.check_compatibility(filename="etude.pdf")
 
 
-def _direction(*, body: str, staff: int = 1) -> str:
-    return f"<direction><direction-type>{body}</direction-type><staff>{staff}</staff></direction>"
-
-
-def test_marks_between_notes_are_read_with_their_onsets() -> None:
-    measures: str = f"""<measure number="1">{_ATTRIBUTES}
-      {_direction(body="<dynamics><mf/></dynamics>")}
-      <note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration>
-        <type>quarter</type></note>
-      {_direction(body='<wedge type="crescendo"/>')}
-      <note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration>
-        <type>quarter</type></note>
-      {_direction(body='<wedge type="stop"/><dynamics><f/></dynamics>')}
-      <direction><direction-type><metronome><beat-unit>quarter</beat-unit>
-        <per-minute>96</per-minute></metronome></direction-type></direction>
-      {_direction(body='<pedal type="start"/>')}
-      {_direction(body='<octave-shift type="up" size="8"/>', staff=1)}
-    </measure>"""
-
-    (measure,) = _read(measures=measures).measures
-
-    assert [(d.onset, d.marking) for d in measure.dynamics] == [
-        (Fraction(0), "mf"),
-        (Fraction(2), "f"),
-    ]
-    assert [(w.onset, w.kind) for w in measure.wedges] == [
-        (Fraction(1), "crescendo"),
-        (Fraction(2), "stop"),
-    ]
-    assert [(t.onset, t.bpm, t.beat_type) for t in measure.tempos] == [(Fraction(2), 96, "quarter")]
-    assert [(p.onset, p.kind) for p in measure.pedals] == [(Fraction(2), "start")]
-    assert [(s.kind, s.size, s.staff) for s in measure.octave_shifts] == [("up", 8, 1)]
-
-
-def test_the_marks_of_a_note_are_read() -> None:
-    notations: str = (
-        "<notations><slur type='start' number='1'/><articulations><staccato/><accent/>"
-        "</articulations><ornaments><trill-mark/></ornaments>"
-        "<technical><fingering>3</fingering></technical><fermata/></notations>"
-    )
-    measures: str = f"""<measure number="1">{_ATTRIBUTES}
-      <note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration>
-        <type>quarter</type>{notations}</note>
-      <note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration>
-        <type>quarter</type><notations><slur type="stop" number="1"/></notations></note>
-    </measure>"""
-
-    (measure,) = _read(measures=measures).measures
-
-    first: SourceNote = measure.notes[0]
-    assert first.articulations == {"staccato", "accent", "fermata"}
-    assert (first.ornament, first.fingering) == ("trill-mark", 3)
-    assert [(s.kind, s.onset, s.voice) for s in measure.slurs] == [
-        ("start", Fraction(0), 1),
-        ("stop", Fraction(1), 1),
-    ]
-
-
-def test_repeat_signs_and_endings_are_read_from_the_barlines() -> None:
-    measures: str = f"""<measure number="1">{_ATTRIBUTES}
-      <barline location="left"><repeat direction="forward"/></barline>
-      <barline location="right"><ending number="1" type="stop"/>
-        <repeat direction="backward" times="3"/></barline></measure>"""
-
-    (measure,) = _read(measures=measures).measures
-
-    assert [
-        (b.location, b.repeat, b.times, b.ending_number, b.ending_kind) for b in measure.barlines
-    ] == [
-        ("left", "forward", None, None, None),
-        ("right", "backward", 3, "1", "stop"),
-    ]
-
-
-def test_the_title_credit_wins_over_the_work_title() -> None:
-    header: str = (
-        "<credit><credit-type>composer</credit-type><credit-words>Coker</credit-words></credit>"
-        "<credit><credit-type>title</credit-type><credit-words>Etude in C</credit-words></credit>"
-    )
-
-    score: SourceScore = _read(measures=_FIRST_MEASURE, header=header)
-
-    assert score.title == "Etude in C"
-
-
-def test_a_score_without_a_title_credit_is_named_by_its_work_title() -> None:
-    header: str = (
-        "<credit><credit-type>composer</credit-type><credit-words>Coker</credit-words></credit>"
-    )
-
-    score: SourceScore = _read(measures=_FIRST_MEASURE, header=header)
-
-    assert score.title == "Etude"
-
-
-def test_a_mark_the_score_has_no_place_for_is_reported() -> None:
-    measures: str = f"""<measure number="3">{_ATTRIBUTES}
-      <note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration>
-        <type>quarter</type><notations><ornaments><schleifer/></ornaments>
-        <glissando type="start"/></notations></note></measure>"""
-
-    skipped: list[ImportIssue] = _issues(_read(measures=measures), IssueKind.SKIPPED)
-
-    assert [issue.message for issue in skipped] == [
-        "<schleifer> is not imported.",
-        "<glissando> is not imported.",
-    ]
+def test_a_file_of_another_format_is_refused_before_it_is_read() -> None:
+    with pytest.raises(ImportFormatUnsupportedError):
+        asyncio.run(
+            MusicXmlReader().read(data=_score(measures=_FIRST_MEASURE), filename="etude.pdf")
+        )

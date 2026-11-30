@@ -25,6 +25,7 @@ from piano_app.adapters.inbound.http.score.playback.saved_router import build_sa
 from piano_app.adapters.outbound.auth import JWTAccessTokenService, ScryptPasswordHasher
 from piano_app.adapters.outbound.google import GoogleIdentityVerifier
 from piano_app.adapters.outbound.importers.musicxml.reader import MusicXmlReader
+from piano_app.adapters.outbound.importers.routing import RoutingScoreReader
 from piano_app.adapters.outbound.in_memory.draft_storage import InMemoryDraftStorage
 from piano_app.adapters.outbound.postgres.draft import PostgresDraftArchive
 from piano_app.adapters.outbound.postgres.engine import create_engine as create_pg_engine
@@ -36,6 +37,7 @@ from piano_app.adapters.outbound.redis.draft_storage import RedisDraftStorage
 from piano_app.adapters.outbound.shared.codec import ScoreDocumentCodec
 from piano_app.adapters.outbound.tiered_draft_storage import TieredDraftStorage
 from piano_app.application.ports import DraftHistory, ScoreUoWFactory
+from piano_app.application.ports.importing import ScoreFormatReader
 from piano_app.application.ports.score import DraftStorage
 from piano_app.application.use_cases.auth import AuthService
 from piano_app.application.use_cases.score import (
@@ -99,6 +101,13 @@ def build_draft_storage(*, settings: Settings, stack: AsyncExitStack) -> DraftSt
             tiered: TieredDraftStorage = TieredDraftStorage(archive=archive, cache=cache)
             stack.push_async_callback(tiered.aclose)
             return tiered
+
+
+def build_score_reader() -> ScoreFormatReader:
+    """The reader of every format this deployment can import."""
+    reader: RoutingScoreReader = RoutingScoreReader()
+    reader.register(reader=MusicXmlReader())
+    return reader
 
 
 def build_pg_engine(*, settings: Settings, stack: AsyncExitStack) -> AsyncEngine:
@@ -175,7 +184,7 @@ def build_app(*, settings: Settings | None = None) -> FastAPI:
     collection_service: CollectionService = CollectionService(score_uow_factory=score_uow_factory)
     import_service: ImportService = ImportService(
         storage=history,
-        readers=(MusicXmlReader(),),
+        reader=build_score_reader(),
         builder=ScoreBuilder(engine=engine, compiler=compiler),
         comparer=ScoreComparer(),
         jobs=ImportJobs(),
