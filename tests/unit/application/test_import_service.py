@@ -4,6 +4,7 @@ import pytest
 from tests.fixtures.drafts import in_memory_history
 
 from piano_app.adapters.outbound.importers.musicxml.reader import MusicXmlReader
+from piano_app.adapters.outbound.importers.routing import RoutingScoreReader
 from piano_app.application.errors import (
     DraftNotFoundError,
     ImportBusyError,
@@ -45,9 +46,11 @@ def _service(
 ) -> tuple[ImportService, DraftHistoryService]:
     history = in_memory_history() if storage is None else storage
     builder_type = _BrokenBuilder if broken else ScoreBuilder
+    reader = RoutingScoreReader()
+    reader.register(reader=MusicXmlReader())
     service = ImportService(
         storage=history,
-        readers=(MusicXmlReader(),),
+        reader=reader,
         builder=builder_type(engine=build_engine(), compiler=build_compiler()),
         comparer=ScoreComparer(),
         jobs=ImportJobs() if jobs is None else jobs,

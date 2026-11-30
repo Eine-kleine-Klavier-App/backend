@@ -1,4 +1,4 @@
-from .errors import ImportRefusedError
+from .errors import ImportRefusedError, ImportUnavailableError
 from .issues import ImportIssue, IssueKind
 from .reader import ScoreFormatReader
 from .source import (
@@ -21,6 +21,7 @@ from .source import (
 __all__ = (
     "ImportIssue",
     "ImportRefusedError",
+    "ImportUnavailableError",
     "IssueKind",
     "ScoreFormatReader",
     "SourceBarline",

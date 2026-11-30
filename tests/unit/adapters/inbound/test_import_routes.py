@@ -12,6 +12,7 @@ from piano_app.adapters.inbound.http.current_user import CurrentUser
 from piano_app.adapters.inbound.http.errors import register_exception_handlers
 from piano_app.adapters.inbound.http.score.import_score import build_import_router
 from piano_app.adapters.outbound.importers.musicxml.reader import MusicXmlReader
+from piano_app.adapters.outbound.importers.routing import RoutingScoreReader
 from piano_app.application.errors import InvalidAccessTokenError
 from piano_app.application.use_cases.score.import_score.builder import ScoreBuilder
 from piano_app.application.use_cases.score.import_score.compare import ScoreComparer
@@ -38,9 +39,11 @@ def _app(storage: DraftHistoryService, *, max_upload_bytes: int = 100_000) -> Fa
         return token
 
     auth.authenticate_access_token.side_effect = authenticate
+    reader = RoutingScoreReader()
+    reader.register(reader=MusicXmlReader())
     service = ImportService(
         storage=storage,
-        readers=(MusicXmlReader(),),
+        reader=reader,
         builder=ScoreBuilder(engine=build_engine(), compiler=build_compiler()),
         comparer=ScoreComparer(),
         jobs=ImportJobs(),

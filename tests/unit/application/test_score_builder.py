@@ -1,3 +1,4 @@
+import asyncio
 from fractions import Fraction
 
 import pytest
@@ -89,7 +90,7 @@ def _build(*measures: str) -> BuiltScore:
     ).encode()
 
     return ScoreBuilder(engine=build_engine(), compiler=build_compiler()).build(
-        source=MusicXmlReader().read(data=xml)
+        source=asyncio.run(MusicXmlReader().read(data=xml, filename="score.musicxml"))
     )
 
 
