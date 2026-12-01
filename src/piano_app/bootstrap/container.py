@@ -1,7 +1,9 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import timedelta
 
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
@@ -25,6 +27,7 @@ from piano_app.adapters.inbound.http.score.playback.saved_router import build_sa
 from piano_app.adapters.outbound.auth import JWTAccessTokenService, ScryptPasswordHasher
 from piano_app.adapters.outbound.google import GoogleIdentityVerifier
 from piano_app.adapters.outbound.importers.musicxml.reader import MusicXmlReader
+from piano_app.adapters.outbound.importers.pdf.reader import PdfReader
 from piano_app.adapters.outbound.importers.routing import RoutingScoreReader
 from piano_app.adapters.outbound.in_memory.draft_storage import InMemoryDraftStorage
 from piano_app.adapters.outbound.postgres.draft import PostgresDraftArchive
@@ -62,6 +65,8 @@ from piano_app.domain.score.document.services.mutation import (
 )
 
 from .settings import DraftHistoryBackend, Settings, load_settings
+
+_LOG: logging.Logger = logging.getLogger(__name__)
 
 
 def build_draft_storage(*, settings: Settings, stack: AsyncExitStack) -> DraftStorage:
@@ -103,10 +108,21 @@ def build_draft_storage(*, settings: Settings, stack: AsyncExitStack) -> DraftSt
             return tiered
 
 
-def build_score_reader() -> ScoreFormatReader:
-    """The reader of every format this deployment can import."""
+def build_score_reader(*, settings: Settings, stack: AsyncExitStack) -> ScoreFormatReader:
+    """The reader of every format this deployment can import: MusicXML always, PDF when the
+    settings give the recognition service's address. The service's client is closed on
+    ``stack``."""
     reader: RoutingScoreReader = RoutingScoreReader()
     reader.register(reader=MusicXmlReader())
+    if not settings.OMR_URL:
+        _LOG.warning("PDF import is off: OMR_URL is empty.")
+        return reader
+
+    client: httpx.AsyncClient = httpx.AsyncClient(
+        base_url=settings.OMR_URL, timeout=settings.OMR_TIMEOUT_SECONDS
+    )
+    stack.push_async_callback(client.aclose)
+    reader.register(reader=PdfReader(client=client))
     return reader
 
 
@@ -184,7 +200,7 @@ def build_app(*, settings: Settings | None = None) -> FastAPI:
     collection_service: CollectionService = CollectionService(score_uow_factory=score_uow_factory)
     import_service: ImportService = ImportService(
         storage=history,
-        reader=build_score_reader(),
+        reader=build_score_reader(settings=resolved_settings, stack=stack),
         builder=ScoreBuilder(engine=engine, compiler=compiler),
         comparer=ScoreComparer(),
         jobs=ImportJobs(),

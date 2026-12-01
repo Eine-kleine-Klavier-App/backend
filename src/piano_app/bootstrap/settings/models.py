@@ -61,3 +61,8 @@ class Settings(BaseSettings):
 
     # --- Import: the largest uploaded score file, in bytes.
     IMPORT_MAX_UPLOAD_BYTES: int = 20 * 1024 * 1024
+
+    # --- PDF import: the address of the recognition service (``omr/src/omr/service.py``); empty
+    # turns PDF files off. A service that is not running answers "try again later".
+    OMR_URL: str = "http://localhost:8100"
+    OMR_TIMEOUT_SECONDS: float = 900
