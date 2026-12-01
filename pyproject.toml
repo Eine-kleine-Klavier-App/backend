@@ -21,6 +21,7 @@ dependencies = [
     "PyJWT>=2.10",
     "python-dotenv>=1.2",
     "defusedxml>=0.7.1",
+    "httpx>=0.28",
 ]
 
 [project.optional-dependencies]
@@ -30,7 +31,6 @@ dev = [
     "pytest>=9.0",
     "pytest-asyncio>=1.3",
     "pre-commit>=4.2",
-    "httpx>=0.28",
     "anyio",
     "fakeredis>=2.26",
     "types-defusedxml>=0.7",
