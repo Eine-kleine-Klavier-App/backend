@@ -1,8 +1,7 @@
 import pytest
 
 from piano_app.adapters.outbound.importers.routing import RoutingScoreReader
-from piano_app.application.errors import ImportFormatUnsupportedError
-from piano_app.application.ports.importing import SourceScore
+from piano_app.application.contracts.importing import ImportFormatUnsupportedError, SourceScore
 
 
 class _Reader:

@@ -1,6 +1,6 @@
 from fractions import Fraction
 
-from piano_app.application.ports.importing import SourceClef, SourcePitch, SourceTime
+from piano_app.application.contracts.importing import SourceClef, SourcePitch, SourceTime
 from piano_app.domain.score.document.models.notation import (
     Accidental,
     Clef,

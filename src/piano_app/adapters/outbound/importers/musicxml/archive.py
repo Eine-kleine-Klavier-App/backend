@@ -5,7 +5,7 @@ from xml.etree.ElementTree import Element, ParseError
 from defusedxml import DefusedXmlException
 from defusedxml import ElementTree as SafeElementTree
 
-from piano_app.application.ports.importing import ImportRefusedError
+from piano_app.application.contracts.importing import ImportRefusedError
 
 MAX_XML_BYTES: int = 50 * 1024 * 1024
 MAX_ARCHIVE_ENTRIES: int = 200

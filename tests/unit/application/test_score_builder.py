@@ -4,7 +4,7 @@ from fractions import Fraction
 import pytest
 
 from piano_app.adapters.outbound.importers.musicxml.reader import MusicXmlReader
-from piano_app.application.ports.importing import ImportIssue, ImportRefusedError, IssueKind
+from piano_app.application.contracts.importing import ImportIssue, ImportRefusedError, IssueKind
 from piano_app.application.use_cases.score.import_score.builder import BuiltScore, ScoreBuilder
 from piano_app.domain.score.document.models import ScoreDocument
 from piano_app.domain.score.document.models.context import (

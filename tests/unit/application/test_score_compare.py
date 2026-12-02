@@ -4,7 +4,7 @@ from fractions import Fraction
 from tests.unit.application.test_score_builder import _attributes, _build, _measure, _note, _rest
 
 from piano_app.adapters.outbound.importers.musicxml.reader import MusicXmlReader
-from piano_app.application.ports.importing import SourceScore
+from piano_app.application.contracts.importing import SourceScore
 from piano_app.application.use_cases.score.import_score.compare import (
     ComparisonIssue,
     ScoreComparer,

@@ -5,13 +5,12 @@ from tests.fixtures.drafts import in_memory_history
 
 from piano_app.adapters.outbound.importers.musicxml.reader import MusicXmlReader
 from piano_app.adapters.outbound.importers.routing import RoutingScoreReader
+from piano_app.application.contracts.importing import ImportFormatUnsupportedError, SourceScore
 from piano_app.application.errors import (
     DraftNotFoundError,
     ImportBusyError,
-    ImportFormatUnsupportedError,
     ImportJobNotFoundError,
 )
-from piano_app.application.ports.importing import SourceScore
 from piano_app.application.use_cases.score.import_score.builder import ScoreBuilder
 from piano_app.application.use_cases.score.import_score.compare import ScoreComparer
 from piano_app.application.use_cases.score.import_score.jobs import (

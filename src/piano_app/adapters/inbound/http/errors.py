@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
+from piano_app.application.contracts.importing import ImportFormatUnsupportedError
 from piano_app.application.errors import (
     CollectionNotFoundError,
     ContextNotFoundError,
@@ -10,7 +11,6 @@ from piano_app.application.errors import (
     DraftVersionConflictError,
     IdentityAlreadyLinkedError,
     ImportBusyError,
-    ImportFormatUnsupportedError,
     ImportJobNotFoundError,
     ImportTooLargeError,
     InvalidAccessTokenError,
