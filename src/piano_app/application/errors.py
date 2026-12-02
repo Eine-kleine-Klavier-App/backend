@@ -133,13 +133,6 @@ class ImportJobNotFoundError(Exception):
         super().__init__("There is no such import.")
 
 
-class ImportFormatUnsupportedError(Exception):
-    """The uploaded file is not in a format the importer reads."""
-
-    def __init__(self) -> None:
-        super().__init__("This file format cannot be imported.")
-
-
 class ImportBusyError(Exception):
     """Too many imports are running at once."""
 

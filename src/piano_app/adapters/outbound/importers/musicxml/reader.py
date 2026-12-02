@@ -7,8 +7,8 @@ from defusedxml import DefusedXmlException
 from defusedxml import ElementTree as SafeElementTree
 
 from piano_app.adapters.outbound.importers.extensions import extension_of
-from piano_app.application.errors import ImportFormatUnsupportedError
-from piano_app.application.ports.importing import (
+from piano_app.application.contracts.importing import (
+    ImportFormatUnsupportedError,
     ImportIssue,
     ImportRefusedError,
     IssueKind,

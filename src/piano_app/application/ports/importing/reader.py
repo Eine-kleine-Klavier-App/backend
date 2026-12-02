@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from .source import SourceScore
+from piano_app.application.contracts.importing import SourceScore
 
 
 class ScoreFormatReader(Protocol):

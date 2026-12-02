@@ -3,7 +3,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
-from piano_app.application.ports.importing import (
+from piano_app.application.contracts.importing import (
     ImportIssue,
     IssueKind,
     SourceBarline,
