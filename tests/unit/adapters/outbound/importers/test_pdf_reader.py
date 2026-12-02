@@ -4,8 +4,8 @@ import httpx
 import pytest
 
 from piano_app.adapters.outbound.importers.pdf.reader import PdfReader
-from piano_app.application.errors import ImportFormatUnsupportedError
-from piano_app.application.ports.importing import (
+from piano_app.application.contracts.importing import (
+    ImportFormatUnsupportedError,
     ImportRefusedError,
     ImportUnavailableError,
     IssueKind,

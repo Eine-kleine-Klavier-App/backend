@@ -2,7 +2,12 @@ from dataclasses import dataclass
 from fractions import Fraction
 from math import gcd
 
-from piano_app.application.ports.importing import ImportIssue, IssueKind, SourceNote, SourceScore
+from piano_app.application.contracts.importing import (
+    ImportIssue,
+    IssueKind,
+    SourceNote,
+    SourceScore,
+)
 from piano_app.domain.score.document.models import ScoreDocument
 from piano_app.domain.score.document.models.notation import (
     Accidental,

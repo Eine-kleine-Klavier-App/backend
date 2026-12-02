@@ -1,3 +1,10 @@
+class ImportFormatUnsupportedError(Exception):
+    """The uploaded file is not in a format the importer reads."""
+
+    def __init__(self) -> None:
+        super().__init__("This file format cannot be imported.")
+
+
 class ImportRefusedError(Exception):
     """The file cannot be imported at all: no draft is made.
 

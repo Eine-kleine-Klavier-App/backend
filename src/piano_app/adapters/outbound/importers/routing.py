@@ -1,7 +1,7 @@
 from typing import Protocol
 
-from piano_app.application.errors import ImportFormatUnsupportedError
-from piano_app.application.ports.importing import ScoreFormatReader, SourceScore
+from piano_app.application.contracts.importing import ImportFormatUnsupportedError, SourceScore
+from piano_app.application.ports.importing import ScoreFormatReader
 
 from .extensions import extension_of
 

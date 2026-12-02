@@ -2,13 +2,13 @@ import asyncio
 import logging
 from collections.abc import Coroutine
 
-from piano_app.application.errors import DraftNotFoundError
-from piano_app.application.ports.importing import (
+from piano_app.application.contracts.importing import (
     ImportRefusedError,
     ImportUnavailableError,
-    ScoreFormatReader,
     SourceScore,
 )
+from piano_app.application.errors import DraftNotFoundError
+from piano_app.application.ports.importing import ScoreFormatReader
 from piano_app.application.ports.score import DraftStore, VersionedDraftDocument
 from piano_app.application.use_cases.score.shared.draft_access import require_accessible_draft
 
