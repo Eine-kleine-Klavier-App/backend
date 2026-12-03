@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "omr"
+version = "0.1.0"
+description = "Optical recognition of piano scores for the app's PDF import"
+requires-python = ">=3.14"
+# the recognition service; the backend's import types (piano_app) are installed beside it
+dependencies = [
+    "fastapi>=0.115,<1",
+    "numpy>=2,<3",
+    "onnxruntime>=1.32,<2",
+    "opencv-python-headless>=4.14,<5",
+    "pillow>=12,<13",
+    "pypdfium2>=5,<6",
+    "scipy>=1.18,<2",
+    "uvicorn>=0.34,<1",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28",
+    "pytest>=9.0",
+]
+train = [
+    "onnx>=1.23,<2",
+    "onnxscript>=0.7,<1",
+    "torch==2.15.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/omr"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--tb=short"]
