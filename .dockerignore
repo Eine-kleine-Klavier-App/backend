@@ -4,14 +4,16 @@
 .vscode
 .claude
 
-.venv
-venv
-__pycache__
-*.py[cod]
+# at any depth: the images copy whole folders (src, omr/src/omr/read)
+**/.venv
+**/venv
+**/__pycache__
+**/*.py[cod]
+**/.DS_Store
 
-.mypy_cache
-.pytest_cache
-.ruff_cache
+**/.mypy_cache
+**/.pytest_cache
+**/.ruff_cache
 .coverage
 .coverage.*
 htmlcov
@@ -26,6 +28,8 @@ dist
 docs
 tests
 scripts
+work
+omr/tests
+omr/data
 CLAUDE.md
 AGENTS.md
-.DS_Store
