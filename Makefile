@@ -1,4 +1,4 @@
-.PHONY: infra full status migrate run up down lint typecheck test check docker-build
+.PHONY: infra full status migrate run run-omr up down lint typecheck test check check-omr docker-build
 
 # Data services only: system Postgres (5434), draft Postgres (5433), Redis (6380).
 # Waits until all three report healthy. The backend and frontend are not started.
@@ -25,6 +25,13 @@ migrate:
 run:
 	.venv/bin/python -m piano_app
 
+# Starts the PDF recognition service on http://127.0.0.1:8100 (the backend's OMR_URL), with the
+# networks the project's code is trained for.
+OMR_MODELS ?= $(HOME)/PianoAppData/omr/models
+run-omr:
+	omr/.venv/bin/python -m omr.service \
+		--pixel-model=$(OMR_MODELS)/full-2/net.onnx --classifier=$(OMR_MODELS)/signs-3/calibrated.onnx
+
 # One command: infra -> migrate -> run. Ctrl-C stops the API; containers keep running
 # (see `make down` to also tear those down).
 up: infra migrate run
@@ -49,6 +56,12 @@ test:
 
 # lint + typecheck + test, same checks CI runs.
 check: lint typecheck test
+
+# mypy --strict and pytest of the recognition project, the CI job `ml` (needs omr/.venv with the
+# groups train and dev).
+check-omr:
+	.venv/bin/mypy --strict --python-executable omr/.venv/bin/python omr/src/omr omr/tests
+	cd omr && .venv/bin/python -m pytest
 
 # Builds the backend image (Dockerfile) without starting anything.
 docker-build:
