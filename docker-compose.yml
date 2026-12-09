@@ -1,7 +1,7 @@
 # Local environment, one description for everything.
 #
 #   default services  postgres, draft-postgres, redis    `make infra`
-#   profile `full`    app (backend), frontend            `make full`
+#   profile `full`    app (backend), omr (PDF recognition), frontend   `make full`
 #
 # The data services publish their ports on 127.0.0.1 only. The backend and the
 # frontend started natively (`make run`, `npm run dev`) use those ports through
@@ -72,6 +72,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://piano:piano@postgres:5432/piano
       DRAFT_DATABASE_URL: postgresql+asyncpg://piano_drafts:piano_drafts@draft-postgres:5432/piano_drafts
       REDIS_URL: redis://redis:6379/0
+      OMR_URL: http://omr:8100
     depends_on:
       postgres:
         condition: service_healthy
@@ -79,6 +80,12 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  omr:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: omr/Dockerfile
 
   frontend:
     profiles: [full]

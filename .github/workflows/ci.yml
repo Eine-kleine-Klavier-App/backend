@@ -46,6 +46,24 @@ jobs:
       - run: pip install --upgrade pip && pip install -e ".[dev]"
       - run: pytest
 
+  ml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            omr/pyproject.toml
+      - run: pip install --upgrade pip && pip install -e ".[dev]"
+      - run: pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e omr --group omr/pyproject.toml:train --group omr/pyproject.toml:dev
+      - run: mypy --strict omr/src/omr omr/tests
+      - run: python -m pytest
+        working-directory: omr
+
   docker-build:
     runs-on: ubuntu-latest
     steps:
